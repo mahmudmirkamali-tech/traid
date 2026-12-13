@@ -11,6 +11,7 @@ import {
   unreadNotes,
   winrateTension,
 } from "../journal/engine";
+import { behaviorClaims } from "../journal/behavior";
 import type { JournalDB, PendingChange } from "../journal/types";
 
 export type ToolCall = {
@@ -110,6 +111,19 @@ export function runTool(
         })),
         winrate: winrateTension(page),
       },
+      pending: null,
+      memory: null,
+    };
+  }
+
+  if (name === "behavior") {
+    const scoped = { ...db, pages };
+    return {
+      output: behaviorClaims(scoped).map((c) => ({
+        tag: c.tag,
+        text: c.text,
+        sources: c.sources,
+      })),
       pending: null,
       memory: null,
     };

@@ -3,7 +3,7 @@ import { b as require_jsx_runtime, q as require_react } from "../_libs/@tanstack
 import { n as TSS_SERVER_FUNCTION, r as getServerFnById, t as createServerFn } from "./ssr.mjs";
 import { a as Cell, i as Bar, n as YAxis, o as ResponsiveContainer, r as XAxis, s as Tooltip, t as BarChart } from "../_libs/recharts+[...].mjs";
 import { n as create, t as persist } from "../_libs/zustand.mjs";
-//#region node_modules/.nitro/vite/services/ssr/assets/routes-C1MQ6TGA.js
+//#region node_modules/.nitro/vite/services/ssr/assets/routes-5Htzv6JJ.js
 var import_react = /* @__PURE__ */ __toESM(require_react());
 var import_jsx_runtime = require_jsx_runtime();
 var v = (raw, uncertain) => uncertain ? {
@@ -512,6 +512,152 @@ function quoteClaim(page, line) {
 		sources: [lineSource(page, line), imageSource(page)]
 	};
 }
+var MOOD = /احساس|صبر|عصب|استراحت|حجم|جسم|طلا|کنترل/;
+var STOP = /* @__PURE__ */ new Set([
+	"که",
+	"توی",
+	"خیلی",
+	"روز",
+	"قبل",
+	"کمک",
+	"کرد",
+	"کردم",
+	"اول",
+	"فقط",
+	"بهم",
+	"حالم",
+	"روی",
+	"این",
+	"با",
+	"از",
+	"به",
+	"را",
+	"و",
+	"یا",
+	"هم",
+	"برای",
+	"یک",
+	"شدم",
+	"کم"
+]);
+function sideFa(raw) {
+	if (/long/i.test(raw)) return "لانگ";
+	if (/short/i.test(raw)) return "شورت";
+	return raw;
+}
+function trimNum$1(n) {
+	return Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100);
+}
+function sideBars(pages) {
+	const bars = [];
+	for (const page of pages) for (const check of sideChecks(page)) {
+		if (!/n\.p|net profit/i.test(check.column)) continue;
+		for (const part of check.parts) {
+			if (part.parsed == null || part.uncertain) continue;
+			bars.push({
+				name: `${page.day} ${sideFa(part.side)}`,
+				v: part.parsed
+			});
+		}
+	}
+	return bars;
+}
+function behaviorClaims(db) {
+	const claims = [];
+	const pages = db.pages;
+	for (const page of pages) {
+		for (const check of sideChecks(page)) {
+			if (!/n\.p|net profit/i.test(check.column)) continue;
+			const known = check.parts.filter((p) => p.parsed != null && !p.uncertain);
+			if (!known.length || check.partSum == null) continue;
+			const sideText = known.map((p) => `${sideFa(p.side)} ${p.raw}`).join(" و ");
+			claims.push({
+				tag: "recorded",
+				text: `${page.dateLabel}، ${check.column}: ${sideText}.`,
+				sources: [pageSource(page)]
+			});
+			const long = known.find((p) => /long/i.test(p.side));
+			const short = known.find((p) => /short/i.test(p.side));
+			if (long?.parsed != null && short?.parsed != null) {
+				const bothNeg = long.parsed < 0 && short.parsed < 0;
+				const bothPos = long.parsed > 0 && short.parsed > 0;
+				const bigger = Math.abs(long.parsed) >= Math.abs(short.parsed) ? "لانگ" : "شورت";
+				claims.push({
+					tag: "analysis",
+					text: bothNeg ? `${page.dateLabel}: هر دو جهت منفی‌اند. این جمعِ ثبت‌شدهٔ دو ردیف است، نه جهت بازار.` : bothPos ? `${page.dateLabel}: هر دو جهت مثبت‌اند و ${bigger} عدد بزرگ‌تری دارد. اختلاف دو خانه است، نه گرایش بازار.` : `${page.dateLabel}: یک جهت مثبت و یکی منفی است. بازار از این دو خانه خوانده نمی‌شود.`,
+					sources: [pageSource(page)]
+				});
+			}
+			const others = positiveNetCells([page]).concat(negativeNetCells([page])).filter((d) => d.table.id !== check.table.id && d.parsed != null);
+			const clash = others.filter((d) => Math.abs((d.parsed ?? 0) - check.partSum) > .05);
+			const agree = others.filter((d) => Math.abs((d.parsed ?? 0) - check.partSum) <= .05);
+			if (clash.length || agree.length) {
+				const bits = [`جمع ردیف‌ها ${trimNum$1(check.partSum)} است.`];
+				if (agree.length) bits.push(`با ${agree.map((d) => `${d.label} ${d.cell.raw}`).join(" و ")} می‌خواند.`);
+				if (clash.length) bits.push(`با ${clash.map((d) => `${d.label} ${d.cell.raw}`).join(" و ")} یکی نیست.`);
+				claims.push({
+					tag: "analysis",
+					text: `${page.dateLabel}: ${bits.join(" ")} هیچ عددی اصلاح نمی‌شود.`,
+					sources: [pageSource(page), ...others.map((d) => d.source)]
+				});
+			}
+		}
+		const tension = winrateTension(page);
+		if (tension) {
+			const recorded = Number(String(tension.recorded).replace(",", "."));
+			const close = Number.isFinite(recorded) && Math.abs(recorded - tension.computed) < 1;
+			claims.push({
+				tag: "analysis",
+				text: close ? `${page.dateLabel}: وین‌ریت ${tension.recorded} با ${tension.wins} برد از ${tension.total} تقریباً یکی است.` : `${page.dateLabel}: وین‌ریت نوشته‌شده ${tension.recorded} است. از جدول جهت‌ها ${tension.wins} برد از ${tension.total} می‌شود حدود ${tension.computed.toFixed(2)}٪. هر دو ثبت می‌مانند.`,
+				sources: [pageSource(page)]
+			});
+		}
+	}
+	const seenWord = /* @__PURE__ */ new Map();
+	for (const page of pages) for (const line of reliableNotes(page)) {
+		if (MOOD.test(line.text ?? "")) claims.push(quoteClaim(page, line));
+		for (const word of line.text?.split(/[\s.،]+/) ?? []) {
+			const token = word.replace(/[^\u0600-\u06FF]/g, "");
+			if (token.length < 3 || STOP.has(token)) continue;
+			const bag = seenWord.get(token) ?? /* @__PURE__ */ new Set();
+			bag.add(page.id);
+			seenWord.set(token, bag);
+		}
+	}
+	const shared = [...seenWord.entries()].filter(([, pagesHit]) => pagesHit.size >= 2);
+	if (pages.length >= 2) claims.push(shared.length ? {
+		tag: "analysis",
+		text: `واژه‌هایی که در یادداشت قابل‌نقل هر دو روز آمده: ${shared.map(([word]) => word).join("، ")}. تکرار واژه الگو است، نه علت سود یا ضرر.`,
+		sources: pages.map(pageSource)
+	} : {
+		tag: "unknown",
+		text: "واژهٔ مشترکی در یادداشت‌های قابل‌نقل هر دو روز نیست. الگوی تکرارشوندهٔ بین‌روزی ثبت نشده.",
+		sources: pages.map(pageSource)
+	});
+	const broken = db.trades.filter((t) => t.respectedStop === false);
+	const kept = db.trades.filter((t) => t.respectedStop === true);
+	if (!db.trades.length) claims.push({
+		tag: "unknown",
+		text: "انضباط حد ضرر از روی عکس سنجیده نمی‌شود. معاملهٔ تکی در برگه نیست؛ اگر اضافه کنید، همین‌جا شمرده می‌شود.",
+		sources: pages.map(pageSource)
+	});
+	else claims.push({
+		tag: "recorded",
+		text: `از ${db.trades.length} معاملهٔ افزوده‌شده، ${broken.length} مورد حد ضرر را رعایت نکرده و ${kept.length} مورد رعایت کرده. بقیه فیلد خالی دارند.`,
+		sources: db.trades.map((t) => ({
+			type: "trade",
+			id: t.id,
+			label: t.symbol,
+			pageId: t.pageId ?? void 0
+		}))
+	});
+	claims.push({
+		tag: "unknown",
+		text: "قیمت بازار، سشن، حجم بازار و اندیکاتور در این دو برگ نیست و ساخته نمی‌شود.",
+		sources: pages.map(imageSource)
+	});
+	return claims;
+}
 var FA = "۰۱۲۳۴۵۶۷۸۹";
 function normalizeQuery(input) {
 	return input.replace(/[۰-۹]/g, (d) => String(FA.indexOf(d))).replace(/ي/g, "ی").replace(/ك/g, "ک").replace(/\s+/g, " ").trim().toLowerCase();
@@ -602,6 +748,7 @@ function runLocalAgent(raw, incoming, memory) {
 	const wantPsych = has(q, /روان|احساس|صبر|عصب|حال/);
 	const wantReport = has(q, /گزارش|عملکرد|خلاصه|این ماه/);
 	const wantStop = has(q, /حد ?ضرر|استاپ|stop/);
+	const wantBehavior = has(q, /رفتار|سشن|بازار|الگو|انضباط/);
 	const wantImage = has(q, /عکس|تصویر|یادداشت|دست‌?خط/);
 	const wantMetric = metricPattern(q);
 	const wantMood = wantPsych || has(q, /مقایسه/) && !wantMetric && !wantStop;
@@ -624,6 +771,16 @@ function runLocalAgent(raw, incoming, memory) {
 	if (wantMood) compareMood(claims, steps, scope, db.pages);
 	if (wantReport || has(q, /عملکرد/)) report(claims, steps, scope);
 	if (wantStop) stops(claims, steps, db, scope);
+	if (wantBehavior) {
+		steps.push({
+			tool: "behavior",
+			detail: "جهت، وین‌ریت، یادداشت، حد ضرر؛ بدون قیمت بازار"
+		});
+		claims.push(...behaviorClaims({
+			...db,
+			pages: scope
+		}));
+	}
 	if (wantImage || wantLoss && claims.some((c) => c.tag === "unknown")) openSources(claims, steps, scope);
 	if (!claims.length) {
 		const hits = searchComments(scope, raw.trim());
@@ -1080,6 +1237,18 @@ function runTool(name, rawArgs, db) {
 		pending: null,
 		memory: null
 	};
+	if (name === "behavior") return {
+		output: behaviorClaims({
+			...db,
+			pages
+		}).map((c) => ({
+			tag: c.tag,
+			text: c.text,
+			sources: c.sources
+		})),
+		pending: null,
+		memory: null
+	};
 	if (name === "find_label") {
 		const label = String(args.label ?? "");
 		let re = /$^/;
@@ -1352,7 +1521,8 @@ var PROMPTS = [
 	"گزارش عملکرد همین برگه‌ها را بساز.",
 	"معامله‌هایی که حد ضرر را رعایت نکرده‌اند پیدا کن.",
 	"وین‌ریت روز ۱۲ را با تعداد برد و باخت همان برگه مقایسه کن.",
-	"هفته ششم را بررسی کن و بگو چرا ضرر کردیم."
+	"هفته ششم را بررسی کن و بگو چرا ضرر کردیم.",
+	"رفتار این دو روز را بگو. قیمت بازار را حدس نزن."
 ];
 var TAG = {
 	recorded: "ثبت‌شده",
@@ -1360,24 +1530,6 @@ var TAG = {
 	analysis: "تحلیل",
 	unknown: "نامشخص"
 };
-var CHART = [
-	{
-		name: "۱۲ لانگ",
-		v: 13.12
-	},
-	{
-		name: "۱۲ شورت",
-		v: 30.8
-	},
-	{
-		name: "۱۳ لانگ",
-		v: -13
-	},
-	{
-		name: "۱۳ شورت",
-		v: -12
-	}
-];
 function Desk() {
 	const journal = useJournal();
 	const [pane, setPane] = (0, import_react.useState)("sheet");
@@ -1396,6 +1548,8 @@ function Desk() {
 		trades: journal.trades,
 		notes: journal.notes
 	};
+	const bars = sideBars(pages);
+	const behavior = behaviorClaims(db);
 	(0, import_react.useEffect)(() => {
 		if (!journal.focusLineId) return;
 		document.getElementById(`line-${journal.focusLineId}`)?.scrollIntoView({ block: "center" });
@@ -1605,7 +1759,10 @@ function Desk() {
 									createdAt: (/* @__PURE__ */ new Date()).toISOString()
 								});
 								setNoteBody("");
-							}
+							},
+							bars,
+							behavior,
+							onSource: openSource
 						})
 					}),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
@@ -1806,7 +1963,7 @@ function AgentBody({ turnText, answer, onSource, onSpeak }) {
 		]
 	});
 }
-function PageView({ page, notes, focusLineId, noteBody, onNoteBody, onSaveNote }) {
+function PageView({ page, notes, focusLineId, noteBody, onNoteBody, onSaveNote, bars, behavior, onSource }) {
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 		className: "flex flex-col gap-4 p-4",
 		children: [
@@ -1831,7 +1988,7 @@ function PageView({ page, notes, focusLineId, noteBody, onNoteBody, onSaveNote }
 					width: "100%",
 					height: "80%",
 					children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(BarChart, {
-						data: CHART,
+						data: bars,
 						children: [
 							/* @__PURE__ */ (0, import_jsx_runtime.jsx)(XAxis, {
 								dataKey: "name",
@@ -1868,11 +2025,38 @@ function PageView({ page, notes, focusLineId, noteBody, onNoteBody, onSaveNote }
 									0,
 									0
 								],
-								children: CHART.map((row) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Cell, { fill: row.v < 0 ? "var(--color-loss)" : "var(--color-gain)" }, row.name))
+								children: bars.map((row) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Cell, { fill: row.v < 0 ? "var(--color-loss)" : "var(--color-gain)" }, row.name))
 							})
 						]
 					})
 				})]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+				className: "flex flex-col gap-3 rounded-lg bg-surface p-3",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+					className: "text-sm font-medium",
+					children: "رفتار، از روی همین برگه‌ها"
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+					className: "text-xs text-muted",
+					children: "جهت، وین‌ریت، یادداشت و حد ضرر. قیمت بازار و سشن ساخته نمی‌شود."
+				})] }), behavior.map((claim, i) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "flex flex-col gap-2",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+						className: "text-sm",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+							className: `ml-2 inline-block rounded-sm px-1.5 py-0.5 text-xs ${claim.tag === "unknown" ? "text-loss" : claim.tag === "recorded" ? "bg-paper text-ink-strong" : "text-muted"}`,
+							children: TAG[claim.tag]
+						}), claim.text]
+					}), claim.sources.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "flex flex-wrap gap-1",
+						children: claim.sources.map((source) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							onClick: () => onSource(source),
+							className: "rounded-sm border border-line px-2 py-1 text-xs text-muted",
+							children: source.label
+						}, `${source.type}-${source.id}-${source.label}`))
+					})]
+				}, `${claim.tag}-${i}`))]
 			}),
 			page.tables.map((table) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 				className: "overflow-x-auto rounded-lg bg-surface",

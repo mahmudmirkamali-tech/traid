@@ -19,6 +19,7 @@ import {
   type DescribedCell,
 } from "../journal/engine";
 import { pages as seedPages } from "../journal/seed";
+import { behaviorClaims } from "../journal/behavior";
 import type { AgentAnswer, Claim, JournalDB, Page, PendingChange, SourceRef } from "../journal/types";
 
 const FA = "۰۱۲۳۴۵۶۷۸۹";
@@ -120,6 +121,7 @@ export function runLocalAgent(raw: string, incoming: JournalDB, memory: string[]
   const wantPsych = has(q, /روان|احساس|صبر|عصب|حال/);
   const wantReport = has(q, /گزارش|عملکرد|خلاصه|این ماه/);
   const wantStop = has(q, /حد ?ضرر|استاپ|stop/);
+  const wantBehavior = has(q, /رفتار|سشن|بازار|الگو|انضباط/);
   const wantImage = has(q, /عکس|تصویر|یادداشت|دست‌?خط/);
   const wantMetric = metricPattern(q);
   const wantMood = wantPsych || (has(q, /مقایسه/) && !wantMetric && !wantStop);
@@ -156,6 +158,11 @@ export function runLocalAgent(raw: string, incoming: JournalDB, memory: string[]
 
   if (wantStop) {
     stops(claims, steps, db, scope);
+  }
+
+  if (wantBehavior) {
+    steps.push({ tool: "behavior", detail: "جهت، وین‌ریت، یادداشت، حد ضرر؛ بدون قیمت بازار" });
+    claims.push(...behaviorClaims({ ...db, pages: scope }));
   }
 
   if (wantImage || (wantLoss && claims.some((c) => c.tag === "unknown"))) {

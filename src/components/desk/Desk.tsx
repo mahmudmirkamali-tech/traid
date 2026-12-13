@@ -11,7 +11,8 @@ import {
 import { pages } from "@/lib/journal/seed";
 import { useJournal } from "@/lib/journal/store";
 import { askJournal } from "@/lib/agent/run";
-import type { ClaimTag, JournalDB, Page, SourceRef, Trade } from "@/lib/journal/types";
+import { behaviorClaims, sideBars } from "@/lib/journal/behavior";
+import type { Claim, ClaimTag, JournalDB, Page, SourceRef, Trade } from "@/lib/journal/types";
 
 const PROMPTS = [
   "روز ۱۳ را بررسی کن و بگو ضرر کجا ثبت شده و دلیلش چیست.",
@@ -21,6 +22,7 @@ const PROMPTS = [
   "معامله‌هایی که حد ضرر را رعایت نکرده‌اند پیدا کن.",
   "وین‌ریت روز ۱۲ را با تعداد برد و باخت همان برگه مقایسه کن.",
   "هفته ششم را بررسی کن و بگو چرا ضرر کردیم.",
+  "رفتار این دو روز را بگو. قیمت بازار را حدس نزن.",
 ];
 
 const TAG: Record<ClaimTag, string> = {
@@ -29,13 +31,6 @@ const TAG: Record<ClaimTag, string> = {
   analysis: "تحلیل",
   unknown: "نامشخص",
 };
-
-const CHART = [
-  { name: "۱۲ لانگ", v: 13.12 },
-  { name: "۱۲ شورت", v: 30.8 },
-  { name: "۱۳ لانگ", v: -13 },
-  { name: "۱۳ شورت", v: -12 },
-];
 
 export function Desk() {
   const journal = useJournal();
@@ -53,6 +48,8 @@ export function Desk() {
 
   const page = pages.find((p) => p.id === journal.focusPageId) ?? pages[0];
   const db: JournalDB = { pages, trades: journal.trades, notes: journal.notes };
+  const bars = sideBars(pages);
+  const behavior = behaviorClaims(db);
 
   useEffect(() => {
     if (!journal.focusLineId) return;
@@ -255,6 +252,9 @@ export function Desk() {
               });
               setNoteBody("");
             }}
+            bars={bars}
+            behavior={behavior}
+            onSource={openSource}
           />
         </main>
 
@@ -437,6 +437,9 @@ function PageView({
   noteBody,
   onNoteBody,
   onSaveNote,
+  bars,
+  behavior,
+  onSource,
 }: {
   page: Page;
   notes: { id: string; body: string }[];
@@ -444,6 +447,9 @@ function PageView({
   noteBody: string;
   onNoteBody: (v: string) => void;
   onSaveNote: () => void;
+  bars: { name: string; v: number }[];
+  behavior: Claim[];
+  onSource: (s: SourceRef) => void;
 }) {
   return (
     <div className="flex flex-col gap-4 p-4">
@@ -459,7 +465,7 @@ function PageView({
       <div className="h-44 rounded-lg bg-surface p-3">
         <p className="mb-2 text-xs text-muted">N.P لانگ و شورت، همان عددهای جدول</p>
         <ResponsiveContainer width="100%" height="80%">
-          <BarChart data={CHART}>
+          <BarChart data={bars}>
             <XAxis dataKey="name" tick={{ fill: "var(--color-muted)", fontSize: 12 }} axisLine={false} tickLine={false} />
             <YAxis tick={{ fill: "var(--color-faint)", fontSize: 12 }} axisLine={false} tickLine={false} width={36} />
             <Tooltip
@@ -472,13 +478,51 @@ function PageView({
               }}
             />
             <Bar dataKey="v" radius={[4, 4, 0, 0]}>
-              {CHART.map((row) => (
+              {bars.map((row) => (
                 <BarCell key={row.name} fill={row.v < 0 ? "var(--color-loss)" : "var(--color-gain)"} />
               ))}
             </Bar>
           </BarChart>
         </ResponsiveContainer>
       </div>
+      <section className="flex flex-col gap-3 rounded-lg bg-surface p-3">
+        <div>
+          <h3 className="text-sm font-medium">رفتار، از روی همین برگه‌ها</h3>
+          <p className="text-xs text-muted">جهت، وین‌ریت، یادداشت و حد ضرر. قیمت بازار و سشن ساخته نمی‌شود.</p>
+        </div>
+        {behavior.map((claim, i) => (
+          <div key={`${claim.tag}-${i}`} className="flex flex-col gap-2">
+            <p className="text-sm">
+              <span
+                className={`ml-2 inline-block rounded-sm px-1.5 py-0.5 text-xs ${
+                  claim.tag === "unknown"
+                    ? "text-loss"
+                    : claim.tag === "recorded"
+                      ? "bg-paper text-ink-strong"
+                      : "text-muted"
+                }`}
+              >
+                {TAG[claim.tag]}
+              </span>
+              {claim.text}
+            </p>
+            {claim.sources.length > 0 && (
+              <div className="flex flex-wrap gap-1">
+                {claim.sources.map((source) => (
+                  <button
+                    key={`${source.type}-${source.id}-${source.label}`}
+                    type="button"
+                    onClick={() => onSource(source)}
+                    className="rounded-sm border border-line px-2 py-1 text-xs text-muted"
+                  >
+                    {source.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        ))}
+      </section>
       {page.tables.map((table) => (
         <div key={table.id} className="overflow-x-auto rounded-lg bg-surface">
           <p className="px-3 pt-3 text-sm font-medium">{table.title}</p>

@@ -1,5 +1,5 @@
 import { n as TSS_SERVER_FUNCTION, t as createServerFn } from "./ssr.mjs";
-//#region node_modules/.nitro/vite/services/ssr/assets/step-Bwrce2lh.js
+//#region node_modules/.nitro/vite/services/ssr/assets/step-DQjGohJC.js
 var createServerRpc = (serverFnMeta, splitImportFn) => {
 	const url = "/_serverFn/" + serverFnMeta.id;
 	return Object.assign(splitImportFn, {
@@ -19,12 +19,13 @@ var SYSTEM = `تو عامل ژورنال معاملاتی «نما» هستی. �
 سؤال‌های قرمز رویداد نیستند.
 قبل از هر تغییر فقط propose_change را صدا بزن و متوقف شو.
 در پایان حتماً submit_answer را صدا بزن. sources را از idهای ابزار کپی کن.
-اگر مدل بینایی نداری، عکس را ندیده فرض کن و متن نخوانده را حدس نزن.`;
+اگر کاربر رفتار، بازار، سشن، الگو یا انضباط خواست، behavior را صدا بزن. قیمت، سشن و اندیکاتور را نساز. اگر مدل بینایی نداری، عکس را ندیده فرض کن و متن نخوانده را حدس نزن.`;
 var TOOLS = [
 	fn("list_pages", "فهرست برگه‌های واقعی ژورنال", {}),
 	fn("get_page", "خانه‌ها و یادداشت‌های یک روز", { day: { type: "number" } }, ["day"]),
 	fn("net_figures", "خانه‌های سود و زیان با برچسب PNL یا Net Profit یا N.P", { day: { type: "number" } }),
 	fn("consistency", "جمع ردیف‌ها در برابر سرستون و وین‌ریت", { day: { type: "number" } }, ["day"]),
+	fn("behavior", "رفتار معامله‌گر از جدول و یادداشت: جهت، وین‌ریت، روان، حد ضرر. قیمت بازار ندارد.", { day: { type: "number" } }),
 	fn("find_label", "جست‌وجوی برچسب جدول", {
 		day: { type: "number" },
 		label: { type: "string" }
