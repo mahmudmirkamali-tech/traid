@@ -1,0 +1,38 @@
+{
+  "url": "http://127.0.0.1:8081/",
+  "viewports": {
+    "desktop": {
+      "width": 1280,
+      "height": 800,
+      "status": 200,
+      "title": "نما",
+      "hasCanvas": false,
+      "bodyTextLen": 2158,
+      "bodyTextHash": "f0ba20a24ebb469dc9d39f2d1f3bf25d7a67c71297466072f6f97332a8bead8b",
+      "bodyTextPrefix": "ژورنال دست‌نویس نما دو برگ واقعی: روز ۱۲ و ۱۳، ماه ۹، سال ۲۳. عا",
+      "horizontalOverflow": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "/workspace/screenshots/app-builder-built.png"
+    },
+    "mobile": {
+      "width": 390,
+      "height": 844,
+      "status": 200,
+      "title": "نما",
+      "hasCanvas": false,
+      "bodyTextLen": 1677,
+      "bodyTextHash": "6dd0e82947195ee3d59c1a93c0206394803cea931d8949b34d252831efc91c5c",
+      "bodyTextPrefix": "ژورنال دست‌نویس نما دو برگ واقعی: روز ۱۲ و ۱۳، ماه ۹، سال ۲۳. عا",
+      "horizontalOverflow": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "/workspace/screenshots/app-builder-built-mobile.png"
+    }
+  },
+  "brandWarnings": [],
+  "authWarnings": [],
+  "verdictFile": "/workspace/screenshots/app-builder-built.json",
+  "divergesFromBaseline": false,
+  "baselineReasons": []
+}
